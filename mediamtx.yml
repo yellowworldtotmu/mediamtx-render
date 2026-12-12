@@ -32,4 +32,8 @@ srt: no
 moq: no
 
 paths:
+  # Named streams show the test card while nothing is on air.
+  live:
+    alwaysAvailable: true
+    alwaysAvailableFile: /app/web/card.mp4
   all_others:

@@ -112,11 +112,11 @@ async function refresh() {
 }
 
 function card(name, conf, p) {
-  const online = p && (p.ready ?? p.online ?? p.available);
+  const online = p && (p.online ?? p.ready);
   const kind = !conf ? 'Created by publisher' : conf.source === 'publisher' ? 'Waits for a publisher' : 'Pulls from ' + conf.source.replace(/\/\/[^/@]*@/, '//***@');
   const info = el('div', {className: 'grow'},
     el('strong', {textContent: name}), ' ',
-    el('span', {className: online ? 'live' : 'mute', textContent: online ? '● Live, ' + (p.readers?.length || 0) + ' watching' : 'Offline'}),
+    el('span', {className: online ? 'live' : 'mute', textContent: online ? '● Live, ' + (p.readers?.length || 0) + ' watching' : 'Off air'}),
     el('div', {className: 'mute', textContent: kind}));
   const row = el('div', {className: 'row'}, info,
     el('a', {className: 'btn', href: '/' + enc(name) + '/', target: '_blank', rel: 'noopener', textContent: 'Watch'}),
@@ -152,6 +152,7 @@ function openForm(c) {
 async function save(s, exists) {
   if (RESERVED.includes(s.name.split('/')[0])) throw new Error('"' + s.name + '" is a reserved name.');
   const {name, ...body} = s;
+  Object.assign(body, {alwaysAvailable: true, alwaysAvailableFile: '/app/web/card.mp4'});
   await api('config/paths/' + (exists ? 'patch/' : 'add/') + enc(name), exists ? 'PATCH' : 'POST', body);
   store.set([...store.get().filter(x => x.name !== name), s]);
 }

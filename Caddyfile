@@ -17,6 +17,10 @@
 		root * /app/web
 		file_server
 	}
+	handle /card.mp4 {
+		root * /app/web
+		file_server
+	}
 	handle /v3/* {
 		reverse_proxy 127.0.0.1:9997
 	}
