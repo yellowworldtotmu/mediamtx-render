@@ -112,11 +112,13 @@ async function refresh() {
 }
 
 function card(name, conf, p) {
-  const online = p && (p.online ?? p.ready);
+  // Live only when MediaMTX has a running source and actual media.
+  // A path that only loops the test card has online: false, ready: true.
+  const online = !!p && (p.online ?? true) && (p.ready ?? true);
   const kind = !conf ? 'Created by publisher' : conf.source === 'publisher' ? 'Waits for a publisher' : 'Pulls from ' + conf.source.replace(/\/\/[^/@]*@/, '//***@');
   const info = el('div', {className: 'grow'},
     el('strong', {textContent: name}), ' ',
-    el('span', {className: online ? 'live' : 'mute', textContent: online ? '● Live, ' + (p.readers?.length || 0) + ' watching' : 'Off air'}),
+    el('span', {className: online ? 'live' : 'mute', textContent: online ? '● Live, ' + (p.readerCount ?? p.readers?.length ?? 0) + ' watching' : 'Off air'}),
     el('div', {className: 'mute', textContent: kind}));
   const row = el('div', {className: 'row'}, info,
     el('a', {className: 'btn', href: '/' + enc(name) + '/', target: '_blank', rel: 'noopener', textContent: 'Watch'}),
@@ -152,7 +154,9 @@ function openForm(c) {
 async function save(s, exists) {
   if (RESERVED.includes(s.name.split('/')[0])) throw new Error('"' + s.name + '" is a reserved name.');
   const {name, ...body} = s;
-  Object.assign(body, {alwaysAvailable: true, alwaysAvailableFile: '/app/web/card.mp4'});
+  // MediaMTX rejects sourceOnDemand together with alwaysAvailable.
+  if (body.sourceOnDemand) body.alwaysAvailable = false;
+  else Object.assign(body, {alwaysAvailable: true, alwaysAvailableFile: '/app/web/card.mp4'});
   await api('config/paths/' + (exists ? 'patch/' : 'add/') + enc(name), exists ? 'PATCH' : 'POST', body);
   store.set([...store.get().filter(x => x.name !== name), s]);
 }
@@ -179,10 +183,25 @@ $('cancel').onclick = () => { $('form').hidden = true; };
 $('out').onclick = () => { say(''); signOut(); };
 $('restore').onclick = () => run(() => restore(store.get()));
 $('export').onclick = () => {
-  const a = el('a', {href: URL.createObjectURL(new Blob([JSON.stringify(configured, null, 2)], {type: 'application/json'})), download: 'mediamtx-streams.json'});
-  a.click(); URL.revokeObjectURL(a.href);
+  const url = URL.createObjectURL(new Blob([JSON.stringify(configured, null, 2)], {type: 'application/json'}));
+  const a = el('a', {href: url, download: 'mediamtx-streams.json'});
+  document.body.append(a);
+  a.click();
+  a.remove();
+  // Do not revoke at once: some browsers cancel a download whose URL is gone.
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
 };
-$('import').onchange = e => { const f = e.target.files[0]; if (f) run(async () => restore(JSON.parse(await f.text()))); e.target.value = ''; };
+$('import').onchange = e => {
+  const f = e.target.files[0];
+  e.target.value = '';
+  if (!f) return;
+  run(async () => {
+    let items;
+    try { items = JSON.parse(await f.text()); } catch { throw new Error('That file is not valid JSON.'); }
+    if (!Array.isArray(items)) throw new Error('That file does not contain a list of streams.');
+    await restore(items);
+  });
+};
 $('cmd').textContent = 'wstunnel client --tls-verify-certificate -P TUNNEL_KEY -L tcp://1935:127.0.0.1:1935 wss://' + location.host;
 
 async function start() {

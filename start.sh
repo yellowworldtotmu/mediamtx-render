@@ -3,6 +3,14 @@ set -euo pipefail
 : "${PUBLISH_PASS:?set PUBLISH_PASS}"
 : "${TUNNEL_KEY:?set TUNNEL_KEY}"
 
+# The key is used inside the Caddy route, so keep it to simple characters.
+case "$TUNNEL_KEY" in
+  *[!A-Za-z0-9_-]*)
+    echo "TUNNEL_KEY must contain only letters, digits, '_' or '-'." >&2
+    exit 1
+    ;;
+esac
+
 MTX_AUTHINTERNALUSERS_0_PASS="$PUBLISH_PASS" mediamtx /app/mediamtx.yml &
 
 wstunnel server ws://127.0.0.1:8081 \
