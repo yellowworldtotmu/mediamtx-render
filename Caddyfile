@@ -1,0 +1,21 @@
+{
+	admin off
+	auto_https off
+}
+
+:{$PORT:10000} {
+	respond /healthz "ok" 200
+
+	# Publishing tunnel (path is secret)
+	handle /{$TUNNEL_KEY}/* {
+		reverse_proxy 127.0.0.1:8081
+	}
+
+	handle / {
+		respond "MediaMTX is running. Watch a stream at /<stream-name>/" 200
+	}
+
+	handle {
+		reverse_proxy 127.0.0.1:8888
+	}
+}

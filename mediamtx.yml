@@ -1,0 +1,32 @@
+# Passwords are NOT stored here: PUBLISH_PASS is injected by start.sh.
+authMethod: internal
+authInternalUsers:
+  - user: publisher
+    pass: replaced-at-start
+    permissions:
+      - action: publish
+      - action: read
+  # Anyone may watch. Delete this block to require the password for viewing too.
+  - user: any
+    permissions:
+      - action: read
+
+api: no
+metrics: no
+playback: no
+
+# Everything listens on localhost; only Caddy is public.
+rtsp: yes
+rtspAddress: 127.0.0.1:8554
+rtspTransports: [tcp]
+rtmp: yes
+rtmpAddress: 127.0.0.1:1935
+hls: yes
+hlsAddress: 127.0.0.1:8888
+hlsVariant: fmp4
+hlsTrustedProxies: [127.0.0.1]
+webrtc: no
+srt: no
+
+paths:
+  all_others:
