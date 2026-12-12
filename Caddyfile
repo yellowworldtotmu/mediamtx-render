@@ -1,11 +1,6 @@
 {
 	admin off
 	auto_https off
-	# The tunnel carries an upgraded WebSocket through Render's proxy.
-	# Keep the origin on HTTP/1.1; the upgrade does not survive HTTP/2 here.
-	servers {
-		protocols h1
-	}
 }
 
 :{$PORT:10000} {

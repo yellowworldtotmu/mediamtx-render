@@ -20,6 +20,9 @@ wstunnel server ws://127.0.0.1:8081 \
 
 caddy run --config /app/Caddyfile --adapter caddyfile &
 
+# Temporary diagnostic for the publish tunnel.
+bash /app/selftest.sh &
+
 # If any process dies, exit so Render restarts the container.
 wait -n
 exit 1
