@@ -4,7 +4,11 @@
 }
 
 :{$PORT:10000} {
-	respond /healthz "ok" 200
+	# Health check. Must be a handle block: Caddy runs handle before respond,
+	# so a bare respond here would be swallowed by the catch-all below.
+	handle /healthz {
+		respond "ok" 200
+	}
 
 	# Publishing tunnel (path is secret)
 	handle /{$TUNNEL_KEY}/* {
