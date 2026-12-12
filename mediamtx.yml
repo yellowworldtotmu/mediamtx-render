@@ -27,6 +27,7 @@ hlsVariant: fmp4
 hlsTrustedProxies: [127.0.0.1]
 webrtc: no
 srt: no
+moq: no
 
 paths:
   all_others:

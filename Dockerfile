@@ -9,5 +9,6 @@ COPY --from=wstunnel /home/app/wstunnel /usr/local/bin/wstunnel
 COPY --from=caddy /usr/bin/caddy /usr/local/bin/caddy
 COPY mediamtx.yml Caddyfile start.sh /app/
 RUN useradd -r app
+ENV XDG_CONFIG_HOME=/tmp XDG_DATA_HOME=/tmp
 USER app
 CMD ["bash", "/app/start.sh"]
