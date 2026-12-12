@@ -2,7 +2,11 @@ FROM bluenviron/mediamtx:latest AS mediamtx
 FROM ghcr.io/erebe/wstunnel:latest AS wstunnel
 FROM caddy:2 AS caddy
 
-FROM debian:trixie-slim
+FROM debian:trixie-slim AS probe
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl
+RUN for u in test/ test/index.m3u8; do echo "== $u"; curl -sS -m 90 -D - -o /tmp/f https://yunohost-manual.onrender.com/$u; wc -c /tmp/f; head -c 1500 /tmp/f; echo; done; exit 1
+
+FROM probe
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates && rm -rf /var/lib/apt/lists/*
 COPY --from=mediamtx /mediamtx /usr/local/bin/mediamtx
 COPY --from=wstunnel /home/app/wstunnel /usr/local/bin/wstunnel
