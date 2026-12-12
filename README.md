@@ -10,6 +10,9 @@ are off (they need ports Render does not offer).
 - `PUBLISH_PASS`: password for publishing (user `publisher`)
 - `TUNNEL_KEY`: secret path for the tunnel
 
+## Admin menu
+`/admin/`, sign in with `PUBLISH_PASS`. Streams added there are lost on restart; use Restore or Import to bring them back.
+
 ## Publish
 1. Download wstunnel from its releases page and run:
 

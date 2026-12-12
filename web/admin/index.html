@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MediaMTX admin</title>
+<style>
+:root{--bg:#f5f6f8;--card:#fff;--text:#171a21;--mute:#646b7a;--line:#dde0e7;--accent:#2557d6;--live:#117a42;--bad:#b42318}
+@media (prefers-color-scheme:dark){:root{--bg:#101217;--card:#191c23;--text:#e8eaf0;--mute:#9aa1b1;--line:#2c313c;--accent:#7aa2ff;--live:#4cc38a;--bad:#ff8a7a}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,sans-serif}
+main{max-width:760px;margin:0 auto;padding:24px 16px}
+h1{font-size:22px;margin:0 0 16px}h2{font-size:16px;margin:28px 0 8px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:10px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.grow{flex:1;min-width:180px;overflow-wrap:anywhere}
+.mute{color:var(--mute);font-size:13px}.live{color:var(--live);font-weight:600;font-size:13px}
+label{display:block;margin:10px 0 4px;font-weight:600}
+input{width:100%;padding:9px;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--text);font:inherit}
+input[type=checkbox]{width:auto;margin-right:6px}
+button,.btn{padding:7px 12px;border:1px solid var(--line);border-radius:7px;background:var(--card);color:var(--text);font:inherit;cursor:pointer;text-decoration:none}
+button.primary{background:var(--accent);border-color:var(--accent);color:var(--bg)}button.danger{color:var(--bad)}
+#msg{min-height:22px;color:var(--bad)}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;margin:6px 0}
+</style>
+</head>
+<body>
+<main>
+<h1>MediaMTX admin</h1>
+<div id="msg" role="status"></div>
+
+<form id="login" class="card" hidden>
+  <label for="pw">Publish password</label>
+  <input id="pw" type="password" autocomplete="current-password" required>
+  <p><button class="primary">Sign in</button></p>
+</form>
+
+<div id="app" hidden>
+  <div class="row"><button class="primary" id="new">New stream</button><button id="out">Sign out</button></div>
+
+  <form id="form" class="card" hidden style="margin-top:10px">
+    <label for="name">Name</label>
+    <input id="name" required placeholder="camera1" pattern="[A-Za-z0-9_\-]+(/[A-Za-z0-9_\-]+)*">
+    <label for="source">Pull from URL (leave empty if you will publish to it)</label>
+    <input id="source" placeholder="rtsp://user:pass@host:554/path, rtmp://… or https://…/index.m3u8">
+    <label><input id="demand" type="checkbox">Only pull while someone is watching</label>
+    <label for="max">Viewer limit (0 = none)</label>
+    <input id="max" type="number" min="0" value="0">
+    <p class="row"><button class="primary">Save</button><button type="button" id="cancel">Cancel</button></p>
+  </form>
+
+  <h2>Streams</h2><div id="list"></div>
+
+  <h2>Backup</h2>
+  <div class="card">
+    <p class="mute">Streams you add here are lost when the server restarts, including after it sleeps. This browser keeps a copy so you can restore them.</p>
+    <div class="row"><button id="restore">Restore from this browser</button><button id="export">Download backup</button><label class="btn" style="margin:0;font-weight:400">Import file<input id="import" type="file" accept=".json" hidden></label></div>
+  </div>
+
+  <h2>How to publish</h2>
+  <div class="card">
+    <p class="mute">Run wstunnel on your computer (replace TUNNEL_KEY with the value from Render's environment settings):</p>
+    <pre id="cmd"></pre>
+    <p class="mute">In OBS use server <code>rtmp://127.0.0.1:1935</code> and stream key <code>NAME?user=publisher&amp;pass=PASSWORD</code></p>
+  </div>
+</div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const RESERVED = ['admin', 'v3', 'healthz', 'all', 'all_others'];
+const KICK = {rtmpConn: 'rtmpconns', rtspSession: 'rtspsessions'};
+let pass = sessionStorage.getItem('mtxpass') || '';
+let editing = null, configured = [], timer;
+
+const say = t => { $('msg').textContent = t || ''; };
+const enc = n => n.split('/').map(encodeURIComponent).join('/');
+const store = {
+  get() { try { return JSON.parse(localStorage.getItem('mtxstreams')) || []; } catch { return []; } },
+  set(v) { try { localStorage.setItem('mtxstreams', JSON.stringify(v)); } catch {} }
+};
+
+async function api(path, method = 'GET', body) {
+  const auth = btoa(String.fromCharCode(...new TextEncoder().encode('publisher:' + pass)));
+  const r = await fetch('/v3/' + path, {method, headers: {Authorization: 'Basic ' + auth, 'Content-Type': 'application/json'}, body: body && JSON.stringify(body)});
+  if (r.status === 401) { signOut(); throw new Error('Wrong password.'); }
+  const t = await r.text();
+  let d = {};
+  try { d = t ? JSON.parse(t) : {}; } catch {}
+  if (!r.ok) throw new Error(d.error || 'Request failed (' + r.status + ')');
+  return d;
+}
+
+function signOut() {
+  pass = ''; sessionStorage.removeItem('mtxpass'); clearInterval(timer);
+  $('app').hidden = true; $('login').hidden = false;
+}
+
+function el(tag, props = {}, ...kids) {
+  const e = Object.assign(document.createElement(tag), props);
+  e.append(...kids);
+  return e;
+}
+
+const pick = c => ({name: c.name, source: c.source || 'publisher', sourceOnDemand: !!c.sourceOnDemand, maxReaders: c.maxReaders || 0});
+
+async function refresh() {
+  const [conf, live] = await Promise.all([api('config/paths/list?itemsPerPage=500'), api('paths/list?itemsPerPage=500')]);
+  configured = conf.items.filter(c => !RESERVED.includes(c.name) && !c.name.startsWith('~')).map(pick);
+  const active = new Map(live.items.map(p => [p.name, p]));
+  const names = [...new Set([...configured.map(c => c.name), ...active.keys()])].sort();
+  $('list').replaceChildren(...names.map(n => card(n, configured.find(c => c.name === n), active.get(n))));
+  if (!names.length) $('list').append(el('p', {className: 'mute', textContent: 'No streams yet.'}));
+}
+
+function card(name, conf, p) {
+  const online = p && (p.ready ?? p.online ?? p.available);
+  const kind = !conf ? 'Created by publisher' : conf.source === 'publisher' ? 'Waits for a publisher' : 'Pulls from ' + conf.source.replace(/\/\/[^/@]*@/, '//***@');
+  const info = el('div', {className: 'grow'},
+    el('strong', {textContent: name}), ' ',
+    el('span', {className: online ? 'live' : 'mute', textContent: online ? '● Live, ' + (p.readers?.length || 0) + ' watching' : 'Offline'}),
+    el('div', {className: 'mute', textContent: kind}));
+  const row = el('div', {className: 'row'}, info,
+    el('a', {className: 'btn', href: '/' + enc(name) + '/', target: '_blank', rel: 'noopener', textContent: 'Watch'}),
+    el('button', {textContent: 'Copy HLS link', onclick: () => run(async () => { await navigator.clipboard.writeText(location.origin + '/' + enc(name) + '/index.m3u8'); })}));
+  if (p?.source && KICK[p.source.type]) row.append(el('button', {textContent: 'Disconnect', onclick: () => run(() => api(KICK[p.source.type] + '/kick/' + p.source.id, 'POST'))}));
+  if (conf) row.append(
+    el('button', {textContent: 'Edit', onclick: () => openForm(conf)}),
+    el('button', {className: 'danger', textContent: 'Delete', onclick: () => confirm('Delete ' + name + '?') && run(async () => {
+      await api('config/paths/delete/' + enc(name), 'DELETE');
+      store.set(store.get().filter(s => s.name !== name));
+    })}));
+  return el('div', {className: 'card'}, row);
+}
+
+async function run(fn) {
+  say('');
+  try { await fn(); await refresh(); } catch (e) { say(e.message); }
+}
+
+function openForm(c) {
+  editing = c ? c.name : null;
+  $('form').reset(); $('form').hidden = false;
+  $('name').readOnly = !!c;
+  if (c) {
+    $('name').value = c.name;
+    $('source').value = c.source === 'publisher' ? '' : c.source;
+    $('demand').checked = c.sourceOnDemand;
+    $('max').value = c.maxReaders;
+  }
+  $(c ? 'source' : 'name').focus();
+}
+
+async function save(s, exists) {
+  if (RESERVED.includes(s.name.split('/')[0])) throw new Error('"' + s.name + '" is a reserved name.');
+  const {name, ...body} = s;
+  await api('config/paths/' + (exists ? 'patch/' : 'add/') + enc(name), exists ? 'PATCH' : 'POST', body);
+  store.set([...store.get().filter(x => x.name !== name), s]);
+}
+
+async function restore(items) {
+  const failed = [];
+  for (const s of items) {
+    try { await save(pick(s), configured.some(c => c.name === s.name)); }
+    catch (e) { failed.push(s.name + ': ' + e.message); }
+  }
+  if (failed.length) throw new Error(failed.join('; '));
+}
+
+$('form').onsubmit = e => {
+  e.preventDefault();
+  const source = $('source').value.trim() || 'publisher';
+  run(async () => {
+    await save({name: $('name').value.trim(), source, sourceOnDemand: source !== 'publisher' && $('demand').checked, maxReaders: Number($('max').value) || 0}, editing !== null);
+    $('form').hidden = true;
+  });
+};
+$('new').onclick = () => openForm();
+$('cancel').onclick = () => { $('form').hidden = true; };
+$('out').onclick = () => { say(''); signOut(); };
+$('restore').onclick = () => run(() => restore(store.get()));
+$('export').onclick = () => {
+  const a = el('a', {href: URL.createObjectURL(new Blob([JSON.stringify(configured, null, 2)], {type: 'application/json'})), download: 'mediamtx-streams.json'});
+  a.click(); URL.revokeObjectURL(a.href);
+};
+$('import').onchange = e => { const f = e.target.files[0]; if (f) run(async () => restore(JSON.parse(await f.text()))); e.target.value = ''; };
+$('cmd').textContent = 'wstunnel client --tls-verify-certificate -P TUNNEL_KEY -L tcp://1935:127.0.0.1:1935 wss://' + location.host;
+
+async function start() {
+  say('');
+  try {
+    await refresh();
+    sessionStorage.setItem('mtxpass', pass);
+    $('login').hidden = true; $('app').hidden = false; $('pw').value = '';
+    clearInterval(timer); timer = setInterval(() => refresh().catch(e => say(e.message)), 5000);
+  } catch (e) { say(e.message); $('login').hidden = false; }
+}
+$('login').onsubmit = e => { e.preventDefault(); pass = $('pw').value; start(); };
+if (pass) start(); else $('login').hidden = false;
+</script>
+</body>
+</html>

@@ -11,8 +11,18 @@
 		reverse_proxy 127.0.0.1:8081
 	}
 
+	# Admin menu (static page) and the MediaMTX control API (password checked by MediaMTX)
+	redir /admin /admin/
+	handle /admin/* {
+		root * /app/web
+		file_server
+	}
+	handle /v3/* {
+		reverse_proxy 127.0.0.1:9997
+	}
+
 	handle / {
-		respond "MediaMTX is running. Watch a stream at /<stream-name>/" 200
+		respond "MediaMTX is running. Watch a stream at /<stream-name>/ or manage streams at /admin/" 200
 	}
 
 	handle {

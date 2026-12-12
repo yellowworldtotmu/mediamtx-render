@@ -6,12 +6,14 @@ authInternalUsers:
     permissions:
       - action: publish
       - action: read
+      - action: api
   # Anyone may watch. Delete this block to require the password for viewing too.
   - user: any
     permissions:
       - action: read
 
-api: no
+api: yes
+apiAddress: 127.0.0.1:9997
 metrics: no
 playback: no
 
