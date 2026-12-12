@@ -22,7 +22,7 @@ COPY --from=wstunnel /home/app/wstunnel /usr/local/bin/wstunnel
 COPY --from=caddy /usr/bin/caddy /usr/local/bin/caddy
 COPY web /app/web
 COPY --from=card /card.mp4 /app/web/card.mp4
-COPY mediamtx.yml Caddyfile start.sh /app/
+COPY mediamtx.yml Caddyfile start.sh selftest.sh /app/
 RUN useradd -r app
 ENV XDG_CONFIG_HOME=/tmp XDG_DATA_HOME=/tmp
 USER app
