@@ -7,11 +7,6 @@ authInternalUsers:
       - action: publish
       - action: read
       - action: api
-  # Temporary test user. Removed after the tunnel test.
-  - user: test
-    pass: test-7f3a9c2d
-    permissions:
-      - action: publish
   # Anyone may watch. Delete this block to require the password for viewing too.
   - user: any
     permissions:

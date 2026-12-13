@@ -15,10 +15,9 @@ MTX_AUTHINTERNALUSERS_0_PASS="$PUBLISH_PASS" mediamtx /app/mediamtx.yml &
 
 # Chisel listens on localhost only. Caddy exposes it at /tunnel.
 # The auth file limits each login to the MediaMTX RTMP and RTSP ports.
-# Temporary test login: removed after the tunnel test.
 CHISEL_USERS=/tmp/chisel-users.json
 cat > "$CHISEL_USERS" <<'EOF'
-{"tunnel:__TUNNEL_KEY__":["^127\\.0\\.0\\.1:1935$","^127\\.0\\.0\\.1:8554$"],"test:test-7f3a9c2d":["^127\\.0\\.0\\.1:1935$","^127\\.0\\.0\\.1:8554$"]}
+{"tunnel:__TUNNEL_KEY__":["^127\\.0\\.0\\.1:1935$","^127\\.0\\.0\\.1:8554$"]}
 EOF
 sed -i "s/__TUNNEL_KEY__/$TUNNEL_KEY/" "$CHISEL_USERS"
 chisel server --host 127.0.0.1 --port 8081 --authfile "$CHISEL_USERS" &

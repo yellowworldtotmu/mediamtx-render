@@ -28,7 +28,18 @@ are off (they need ports Render does not offer).
    - Server: `rtmp://127.0.0.1:1935`
    - Stream key: `live?user=publisher&pass=PUBLISH_PASS`
 
+Use **stereo** audio in OBS. The off-air test card has stereo audio, and
+MediaMTX rejects a mono publisher while that test card is in use.
+
 The old wstunnel client cannot connect to this service.
+
+## Status
+On 13 Dec 2026, Chisel 1.12.0 carried a real RTMP publish through Render to the
+`live` path. The HLS output showed the live 640x360 stream. This replaces
+wstunnel, which dropped on the first RTMP data.
+
+The OBS GUI could not run in the headless test machine. The OBS settings above
+use the same RTMP path that was tested with FFmpeg.
 
 ## Watch
 `https://YOUR-SERVICE.onrender.com/live/` (player) or `/live/index.m3u8` (HLS URL).
