@@ -10,8 +10,9 @@
 		respond "ok" 200
 	}
 
-	# Publishing tunnel (path is secret)
-	handle /{$TUNNEL_KEY}/* {
+	# Publishing tunnel. Chisel checks the tunnel login before it forwards data.
+	# Strip the prefix so the Chisel server sees the WebSocket path it expects.
+	handle_path /tunnel* {
 		reverse_proxy 127.0.0.1:8081
 	}
 

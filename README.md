@@ -3,31 +3,32 @@
 [MediaMTX](https://github.com/bluenviron/mediamtx) behind one HTTPS port.
 
 Render only accepts web traffic, so RTMP/RTSP publishing goes through a
-[wstunnel](https://github.com/erebe/wstunnel) WebSocket tunnel. WebRTC and SRT
+[Chisel](https://github.com/jpillora/chisel) WebSocket tunnel. WebRTC and SRT
 are off (they need ports Render does not offer).
 
 ## Environment variables
 - `PUBLISH_PASS`: password for publishing (user `publisher`)
-- `TUNNEL_KEY`: secret path for the tunnel
+- `TUNNEL_KEY`: password for the tunnel login (user `tunnel`)
 
 ## Admin menu
 `/admin/`, sign in with `PUBLISH_PASS`. Streams added there are lost on restart; use Restore or Import to bring them back.
 
 ## Publish from OBS
-1. Download the wstunnel client on the PC that runs OBS.
-2. Keep this command running in a terminal:
+1. Download the Chisel client from
+   <https://github.com/jpillora/chisel/releases>. Use `chisel_1.12.0_windows_amd64.zip`
+   on Windows, or the matching Linux/macOS file.
+2. Keep this command running in a terminal. Replace `YOUR-SERVICE` and
+   `TUNNEL_KEY`:
 
-       wstunnel client -P TUNNEL_KEY -L tcp://1935:127.0.0.1:1935 wss://YOUR-SERVICE.onrender.com
+       chisel client --auth "tunnel:TUNNEL_KEY" https://YOUR-SERVICE.onrender.com/tunnel 1935:127.0.0.1:1935
 
+   The command opens local port 1935 and forwards it to the RTMP port in the
+   Render container. It reconnects automatically.
 3. In OBS: Settings > Stream > Service `Custom`
    - Server: `rtmp://127.0.0.1:1935`
    - Stream key: `live?user=publisher&pass=PUBLISH_PASS`
 
-### Known problem (12 Dec 2026)
-The tunnel opens through the Render edge, but the connection drops on the first
-RTMP byte. Publishing from OBS therefore fails on this host. The same tunnel
-works against a local origin, so the cause is the host proxy, not the client or
-OBS. Watch and admin pages are not affected.
+The old wstunnel client cannot connect to this service.
 
 ## Watch
 `https://YOUR-SERVICE.onrender.com/live/` (player) or `/live/index.m3u8` (HLS URL).

@@ -11,6 +11,11 @@ authInternalUsers:
   - user: any
     permissions:
       - action: read
+  # Temporary test user. Removed after the tunnel test.
+  - user: test
+    pass: test-7f3a9c2d
+    permissions:
+      - action: publish
 
 api: yes
 apiAddress: 127.0.0.1:9997

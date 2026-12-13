@@ -1,6 +1,15 @@
 FROM bluenviron/mediamtx:latest AS mediamtx
-FROM ghcr.io/erebe/wstunnel:latest AS wstunnel
 FROM caddy:2 AS caddy
+
+# Chisel is a TCP tunnel over WebSocket. The version is pinned so a sudden
+# upstream change cannot break publishing.
+FROM debian:trixie-slim AS chisel
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl \
+ && rm -rf /var/lib/apt/lists/*
+RUN curl -fsSL \
+      https://github.com/jpillora/chisel/releases/download/v1.12.0/chisel_1.12.0_linux_amd64.gz \
+      | gunzip > /usr/local/bin/chisel \
+ && chmod +x /usr/local/bin/chisel
 
 # Test card for off-air streams. Generated locally so the build needs no network
 # beyond the package repositories.
@@ -18,7 +27,7 @@ FROM debian:trixie-slim
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates \
  && rm -rf /var/lib/apt/lists/*
 COPY --from=mediamtx /mediamtx /usr/local/bin/mediamtx
-COPY --from=wstunnel /home/app/wstunnel /usr/local/bin/wstunnel
+COPY --from=chisel /usr/local/bin/chisel /usr/local/bin/chisel
 COPY --from=caddy /usr/bin/caddy /usr/local/bin/caddy
 COPY web /app/web
 COPY --from=card /card.mp4 /app/web/card.mp4
