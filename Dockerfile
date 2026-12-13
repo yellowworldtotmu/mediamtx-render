@@ -6,7 +6,8 @@ FROM caddy:2 AS caddy
 FROM debian:trixie-slim AS card
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl ffmpeg
 RUN curl -sSL -c /tmp/c -b /tmp/c --retry 8 --retry-all-errors --retry-delay 10 -o /dev/null -f https://yunohost-manual.onrender.com/test/index.m3u8 \
- && ffmpeg -nostdin -loglevel warning -rw_timeout 60000000 -i https://yunohost-manual.onrender.com/test/index.m3u8 -t 30 \
+ && ffmpeg -nostdin -loglevel warning -rw_timeout 60000000 -i https://yunohost-manual.onrender.com/test/index.m3u8 \
+    -f lavfi -i anullsrc=r=48000:cl=stereo -map 0:v:0 -map 1:a:0 -t 30 \
     -c:v libx264 -preset veryfast -pix_fmt yuv420p -r 30 -g 60 -bf 0 -c:a aac -ar 48000 -ac 2 -movflags +faststart /card.mp4 \
  && ffprobe -v error -show_entries stream=codec_name,width,height,sample_rate -of compact /card.mp4
 

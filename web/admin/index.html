@@ -42,7 +42,8 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;margin:6px 0}
     <input id="name" required placeholder="camera1" pattern="[A-Za-z0-9_\-]+(/[A-Za-z0-9_\-]+)*">
     <label for="source">Pull from URL (leave empty if you will publish to it)</label>
     <input id="source" placeholder="rtsp://user:pass@host:554/path, rtmp://… or https://…/index.m3u8">
-    <label><input id="demand" type="checkbox">Only pull while someone is watching</label>
+    <label><input id="demand" type="checkbox">Only pull while someone is watching (turns the test card off)</label>
+    <label><input id="card" type="checkbox">Show test card when off air (video must be H.264, audio AAC)</label>
     <label for="max">Viewer limit (0 = none)</label>
     <input id="max" type="number" min="0" value="0">
     <p class="row"><button class="primary">Save</button><button type="button" id="cancel">Cancel</button></p>
@@ -100,7 +101,7 @@ function el(tag, props = {}, ...kids) {
   return e;
 }
 
-const pick = c => ({name: c.name, source: c.source || 'publisher', sourceOnDemand: !!c.sourceOnDemand, maxReaders: c.maxReaders || 0});
+const pick = c => ({name: c.name, source: c.source || 'publisher', sourceOnDemand: !!c.sourceOnDemand, maxReaders: c.maxReaders || 0, alwaysAvailable: !c.sourceOnDemand && (c.alwaysAvailable ?? true)});
 
 async function refresh() {
   const [conf, live] = await Promise.all([api('config/paths/list?itemsPerPage=500'), api('paths/list?itemsPerPage=500')]);
@@ -138,13 +139,14 @@ async function run(fn) {
 
 function openForm(c) {
   editing = c ? c.name : null;
-  $('form').reset(); $('form').hidden = false;
+  $('form').reset(); $('form').hidden = false; $('card').checked = true;
   $('name').readOnly = !!c;
   if (c) {
     $('name').value = c.name;
     $('source').value = c.source === 'publisher' ? '' : c.source;
     $('demand').checked = c.sourceOnDemand;
     $('max').value = c.maxReaders;
+    $('card').checked = c.alwaysAvailable;
   }
   $(c ? 'source' : 'name').focus();
 }
@@ -152,7 +154,7 @@ function openForm(c) {
 async function save(s, exists) {
   if (RESERVED.includes(s.name.split('/')[0])) throw new Error('"' + s.name + '" is a reserved name.');
   const {name, ...body} = s;
-  Object.assign(body, {alwaysAvailable: true, alwaysAvailableFile: '/app/web/card.mp4'});
+  body.alwaysAvailableFile = body.alwaysAvailable ? '/app/web/card.mp4' : '';
   await api('config/paths/' + (exists ? 'patch/' : 'add/') + enc(name), exists ? 'PATCH' : 'POST', body);
   store.set([...store.get().filter(x => x.name !== name), s]);
 }
@@ -170,7 +172,7 @@ $('form').onsubmit = e => {
   e.preventDefault();
   const source = $('source').value.trim() || 'publisher';
   run(async () => {
-    await save({name: $('name').value.trim(), source, sourceOnDemand: source !== 'publisher' && $('demand').checked, maxReaders: Number($('max').value) || 0}, editing !== null);
+    await save({name: $('name').value.trim(), source, sourceOnDemand: source !== 'publisher' && $('demand').checked, maxReaders: Number($('max').value) || 0, alwaysAvailable: $('card').checked && !(source !== 'publisher' && $('demand').checked)}, editing !== null);
     $('form').hidden = true;
   });
 };
