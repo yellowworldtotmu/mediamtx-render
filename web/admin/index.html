@@ -58,7 +58,7 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;margin:6px 0}
 
   <h2>How to publish</h2>
   <div class="card">
-    <p class="mute">Run wstunnel on your computer (replace TUNNEL_KEY with the value from Render's environment settings):</p>
+    <p class="mute">Run Chisel on your computer (replace TUNNEL_KEY with the value from Render's environment settings):</p>
     <pre id="cmd"></pre>
     <p class="mute">In OBS use server <code>rtmp://127.0.0.1:1935</code> and stream key <code>NAME?user=publisher&amp;pass=PASSWORD</code></p>
   </div>
@@ -66,7 +66,7 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;margin:6px 0}
 </main>
 <script>
 const $ = id => document.getElementById(id);
-const RESERVED = ['admin', 'v3', 'healthz', 'all', 'all_others'];
+const RESERVED = ['admin', 'v3', 'healthz', 'all', 'all_others', 'tunnel'];
 const KICK = {rtmpConn: 'rtmpconns', rtspSession: 'rtspsessions'};
 let pass = sessionStorage.getItem('mtxpass') || '';
 let editing = null, configured = [], timer;
@@ -202,7 +202,7 @@ $('import').onchange = e => {
     await restore(items);
   });
 };
-$('cmd').textContent = 'wstunnel client --tls-verify-certificate -P TUNNEL_KEY -L tcp://1935:127.0.0.1:1935 wss://' + location.host;
+$('cmd').textContent = 'chisel client --auth "tunnel:TUNNEL_KEY" https://' + location.host + '/tunnel 1935:127.0.0.1:1935';
 
 async function start() {
   say('');

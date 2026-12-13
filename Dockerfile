@@ -8,7 +8,10 @@ RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates
  && rm -rf /var/lib/apt/lists/*
 RUN curl -fsSL \
       https://github.com/jpillora/chisel/releases/download/v1.12.0/chisel_1.12.0_linux_amd64.gz \
-      | gunzip > /usr/local/bin/chisel \
+      -o /tmp/chisel.gz \
+ && echo "f3f180f1d93aa72cce4e6386f98cc06569a0146fbd65eb4423cf83e6434bcfe6  /tmp/chisel.gz" \
+      | sha256sum -c - \
+ && gunzip -c /tmp/chisel.gz > /usr/local/bin/chisel \
  && chmod +x /usr/local/bin/chisel
 
 # Test card for off-air streams. Generated locally so the build needs no network

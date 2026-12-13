@@ -20,6 +20,7 @@ cat > "$CHISEL_USERS" <<'EOF'
 {"tunnel:__TUNNEL_KEY__":["^127\\.0\\.0\\.1:1935$","^127\\.0\\.0\\.1:8554$"]}
 EOF
 sed -i "s/__TUNNEL_KEY__/$TUNNEL_KEY/" "$CHISEL_USERS"
+chmod 600 "$CHISEL_USERS"
 chisel server --host 127.0.0.1 --port 8081 --authfile "$CHISEL_USERS" &
 
 caddy run --config /app/Caddyfile --adapter caddyfile &
